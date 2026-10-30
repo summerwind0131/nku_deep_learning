@@ -1,6 +1,6 @@
 # 实验二：卷积网络
 
-当前完成 Fashion-MNIST 上的 LeNet 训练入口，支持激活函数、BN、第一层卷积核、通道数和池化方式的对比。代码只依赖本目录及第三方库，可独立提交。
+当前完成 Fashion-MNIST 上的 LeNet 训练入口，支持激活函数、BN、第一层卷积核、通道数和池化方式的对比；附加题提供精简版 VGG、NiN、GoogLeNet 和 ResNet。代码只依赖本目录及第三方库，可独立提交。
 
 保留 `lab02/` 文件夹，在它的上一级目录运行命令。本地使用现有环境：
 
@@ -31,6 +31,24 @@ python -m lab02.train --name lenet_workers2 --num-workers 2
 默认使用 FP32。BF16 和 FP16 均通过 autocast 选择运算精度，模型参数保持 FP32；FP16 使用 GradScaler，BF16 不启用梯度缩放。本项目的混合精度入口要求 CUDA，BF16 还要求 GPU 原生支持；CPU 调试使用 FP32。
 
 `num_workers` 是每个加载器的数据加载进程数，命令行写作 `--num-workers`。默认 `0` 表示由主进程加载。Windows 和小图任务中，启动进程的开销可能抵消收益，可以比较 `0`、`2`、`4` 的实际耗时。
+
+## 附加题模型
+
+`--model` 可选 `vgg`、`nin`、`googlenet`、`resnet`，均为面向 28×28 输入的精简版（不 resize，网络更窄更浅），定义在 `models/` 下：
+
+| 模型 | 结构要点 | 参数量 |
+|---|---|---|
+| `vgg` | 3 个 VGG 块 (1×32, 2×64, 2×128)，两层 512 全连接 + Dropout | 1.14M |
+| `nin` | 3 个 NiN 块 (32/64/128) + 输出 NiN 块，全局平均池化代替全连接 | 0.18M |
+| `googlenet` | 3×3 首层 + 4 个 Inception 块，全局平均池化 | 0.38M |
+| `resnet` | ResNet-18 结构，4 个阶段各 2 个残差块，通道 16/32/64/128 | 0.70M |
+
+```powershell
+python -m lab02.train --name vgg --model vgg --device cuda --precision fp16 --batch-size 256
+python -m lab02.train --name nin_bn --model nin --batch-norm
+```
+
+这些模型统一使用 ReLU；`--activation`、`--first-kernel-size`、`--channels`、`--pooling` 只适用于 LeNet，对其他模型设置会报错。`--batch-norm` 对 VGG、NiN、GoogLeNet 可选；ResNet 始终启用 BatchNorm。
 
 ## 数据与指标
 

@@ -35,7 +35,7 @@ def parse_args():
     )
     task.add_argument(
         "--model",
-        choices=["lenet"],
+        choices=["lenet", "vgg", "nin", "googlenet", "resnet"],
         default="lenet"
     )
     task.add_argument("--split-seed",type=int,default=42)
@@ -106,6 +106,24 @@ def parse_args():
         parser.error(
             "num-workers、weight-decay 和 momentum 不能小于 0"
         )
+
+    if args.model != "lenet":
+        # 激活、首层卷积核、通道数和池化方式只对 LeNet 生效，其他模型采用固定结构。
+        lenet_only = ["activation", "first_kernel_size", "channels", "pooling"]
+        changed = [
+            name for name in lenet_only
+            if getattr(args, name) != parser.get_default(name)
+        ]
+        if changed:
+            options = "、".join(
+                "--" + name.replace("_", "-") for name in changed
+            )
+            parser.error(f"{options} 只适用于 --model lenet")
+        # 其他模型统一使用 ReLU；记录真实结构，避免配置文件里出现默认的 sigmoid。
+        args.activation = "relu"
+        if args.model == "resnet":
+            # BatchNorm 是残差网络结构的一部分，始终启用。
+            args.batch_norm = True
 
     if args.batch_norm and args.batch_size == 1:
         parser.error(
