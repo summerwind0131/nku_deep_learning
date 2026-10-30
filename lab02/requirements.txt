@@ -1,0 +1,5 @@
+# 本地验证环境：Python 3.10.20；PyTorch CUDA 12.8 构建。
+torch==2.11.0
+torchvision==0.26.0
+numpy==1.26.4
+scikit-learn==1.7.2
