@@ -1,0 +1,30 @@
+{
+  "dataset": "fashion_mnist",
+  "model": "lenet",
+  "split_seed": 42,
+  "activation": "relu",
+  "batch_norm": true,
+  "first_kernel_size": 5,
+  "channels": [
+    3,
+    8
+  ],
+  "pooling": "avg",
+  "epochs": 60,
+  "batch_size": 64,
+  "seed": 42,
+  "optimizer": "adam",
+  "lr": 0.001,
+  "momentum": 0.9,
+  "weight_decay": 0.0,
+  "scheduler": "none",
+  "precision": "fp32",
+  "name": "c3_8_s42",
+  "data_dir": "D:\\CodingLife\\deep_learning\\lab02\\data",
+  "output_dir": "D:\\CodingLife\\deep_learning\\lab02\\results\\c3_8_s42",
+  "device": "cuda",
+  "num_workers": 0,
+  "torch_version": "2.11.0+cu128",
+  "cuda_version": "12.8",
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU"
+}

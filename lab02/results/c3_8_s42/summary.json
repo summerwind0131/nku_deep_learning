@@ -1,0 +1,8 @@
+{
+  "num_params": 36250,
+  "precision": "fp32",
+  "best_epoch": 24,
+  "best_val_error": 0.0877,
+  "best_model_test_loss": 0.33236689453125,
+  "best_model_test_error": 0.0992
+}

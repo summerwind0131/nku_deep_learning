@@ -30,6 +30,14 @@ results/
 !/lab01/results/_batch/night01/
 /lab01/results/_batch/night01/*
 !/lab01/results/_batch/night01/plan.json
+# Keep compact records for the 14 formal Lab02 experiments (seed 42).
+!/lab02/results/
+/lab02/results/*
+!/lab02/results/*_s42/
+/lab02/results/*_s42/*
+!/lab02/results/*_s42/config.json
+!/lab02/results/*_s42/history.csv
+!/lab02/results/*_s42/summary.json
 wandb/
 checkpoints/
 *.pth
@@ -48,12 +56,15 @@ _netrc
 *.key
 
 # Report working files; keep final PDF, TeX and compact analysis evidence
+/tmp/
 **/report/tmp/
 **/report/archive/
 /lab01/submission/
 # Superseded local report exports; the final report stays tracked.
 /lab01/report/output/pdf/2412526-史峰源-实验1.pdf
 /lab01/report/output/pdf/2412526-史峰源-实验1-最终版.pdf
+/lab02/report/*.pdf
+/lab02/report/output/pdf/2412526-史峰源-实验2.pdf
 *.aux
 *.bbl
 *.bcf
@@ -68,6 +79,7 @@ _netrc
 *.run.xml
 *.snm
 *.synctex.gz
+*.synctex(busy)
 *.toc
 *.xdv
 
