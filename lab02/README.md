@@ -1,6 +1,6 @@
 # 实验二：卷积网络
 
-当前完成 Fashion-MNIST 上的 LeNet 训练入口，支持激活函数、BN、第一层卷积核、通道数和池化方式的对比；附加题提供精简版 VGG、NiN、GoogLeNet 和 ResNet。代码只依赖本目录及第三方库，可独立提交。
+已完成 Fashion-MNIST 上的 14 组实验：10 组 LeNet 配置对比（激活函数、BN、第一层卷积核、通道数和池化方式），以及精简版 VGG、NiN、GoogLeNet 和 ResNet。代码只依赖本目录及第三方库，可独立提交。
 
 保留 `lab02/` 文件夹，在它的上一级目录运行命令。本地使用现有环境：
 
@@ -72,6 +72,33 @@ python -m lab02.train --name nin_bn --model nin --batch-norm
 python -m lab02.train --resume lab02/results/lenet_fp16/last.pth
 ```
 
-续训恢复检查点里的训练配置，包括精度和原计划总轮数。当前命令行可改变数据位置、设备和 `--num-workers`；其他训练参数不会覆盖检查点配置。新实验使用新的 `--name`。
+续训恢复检查点里的模型、优化器、调度器、随机状态和训练配置。不传 `--epochs` 时沿用检查点中的总轮数；显式指定时覆盖训练总轮数，不能小于已完成轮数。例如，已有基线完成 20 轮，继续训练到总计 60 轮：
+
+```powershell
+python -m lab02.train --resume lab02/results/lenet_baseline/last.pth --epochs 60
+```
+
+此命令从第 21 轮开始，再训练 40 轮，保留前 20 轮历史，在原结果目录更新检查点和指标。续训开始后移除旧的 `summary.json`，到目标轮数后重新生成；中断后再次使用 `--resume` 即可沿用已保存的新目标轮数。
+
+当前命令行也可改变数据位置、设备和 `--num-workers`；除 `--epochs` 外，其他训练参数不会覆盖检查点配置。新实验使用新的 `--name`。
+
+## 批量运行正式实验
+
+14 组实验统一使用种子 42、60 轮、批大小 64、Adam、学习率 0.001 和 FP32。在项目根目录运行：
+
+```powershell
+python -m lab02.run_experiments --bonus --seeds 42 --epochs 60 --batch-size 64 --lr 0.001 --precision fp32 --dry-run
+python -m lab02.run_experiments --bonus --seeds 42 --epochs 60 --batch-size 64 --lr 0.001 --precision fp32
+```
+
+第一条查看计划；第二条执行计划。已有 `summary.json` 的实验自动跳过，中断且保存了 `last.pth` 的实验按检查点配置续训。仓库保留 14 组正式实验的配置、逐轮记录和摘要；重新训练时可用 `--output-dir lab02/results/reproduce` 指定新的结果目录。
+
+## 图表与汇总
+
+训练完成后，在项目根目录运行 `python -m lab02.plot`。图表输出到 `lab02/report/figures/`，包括基线曲线、各因素的训练损失及训练/验证/测试误差对比，以及全部配置的误差总览；汇总表输出到 `lab02/report/tables/summary.csv` 和 `summary.md`。
+
+表中的测试结果来自验证误差最低轮次的模型。单种子结果不显示种子间标准差；末轮指标另列，避免与最佳模型指标混淆。
+
+14 组实验的完整报告见 [实验二报告 PDF](report/output/pdf/2412526-史峰源-实验2-修订版.pdf)，LaTeX 源文件及图表复现、编译方法见 [报告说明](report/README.md)。
 
 独立提交时保留源码、依赖和运行说明；数据集及大体积权重无需随源码打包。运行入口为 `python -m lab02.train`，不是直接运行文件路径。

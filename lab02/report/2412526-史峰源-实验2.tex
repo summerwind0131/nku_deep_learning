@@ -1,0 +1,444 @@
+% 沿用 lab01 报告的页眉、字体、页边距、学生信息与题目组织方式。
+% 在本目录使用 XeLaTeX 编译两次；图表由 prepare_report.py 从正式日志生成。
+\documentclass[UTF8,11pt,a4paper,fontset=fandol]{ctexart}
+\usepackage[left=2cm,right=2cm,top=2.4cm,bottom=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,array,graphicx,xcolor}
+\usepackage{float,caption,fancyhdr,listings,enumitem,hyperref,needspace}
+\hypersetup{hidelinks,pdftitle={实验二：卷积神经网络},pdfauthor={史峰源}}
+\definecolor{PBlue}{HTML}{3368A5}
+\definecolor{PGray}{HTML}{677280}
+\captionsetup{font=small,labelfont=bf,labelsep=quad,skip=9pt}
+\setlist{leftmargin=2em,itemsep=5pt,parsep=2pt,topsep=7pt}
+\setlength{\parskip}{5pt}
+\setlength{\headheight}{15pt}
+\setlength{\intextsep}{15pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{18pt plus 2pt minus 2pt}
+\renewcommand{\arraystretch}{1.3}
+\linespread{1.22}
+\setlength{\emergencystretch}{2em}
+\ctexset{section={beforeskip=20pt,afterskip=12pt},
+  subsection={beforeskip=16pt,afterskip=9pt}}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small 深度学习实验}
+\fancyhead[R]{\small 实验二：卷积神经网络}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\lstset{language=Python,basicstyle=\ttfamily\fontsize{9.2}{12.4}\selectfont,
+  keywordstyle=\color{PBlue},commentstyle=\color{PGray},
+  backgroundcolor=\color{black!3},frame=single,rulecolor=\color{black!15},
+  breaklines=true,columns=fullflexible,showstringspaces=false,tabsize=4,
+  framesep=6pt,xleftmargin=7pt,xrightmargin=7pt,
+  aboveskip=9pt,belowskip=9pt}
+\newcommand{\reportname}{实验二：卷积神经网络}
+\newcommand{\studentname}{史峰源}
+\newcommand{\studentnumber}{2412526}
+\newcommand{\studentmajor}{智能科学与技术}
+\newcommand{\teachername}{李欢}
+\newcommand{\err}{\operatorname{err}}
+\newcommand{\reportfigure}[3]{\begin{figure}[H]\centering
+  \includegraphics[width=\linewidth]{figures/print/#1.pdf}
+  \caption{#2}\label{#3}\end{figure}}
+\newcommand{\smallnote}[1]{{\small\noindent #1\par}}
+\makeatletter
+\newcommand{\inputtable}[1]{\@@input #1 }
+\makeatother
+\raggedbottom
+\begin{document}
+\thispagestyle{empty}
+\begin{center}
+  {\LARGE\bfseries 深\,度\,学\,习\,实\,验\,报\,告}\par\vspace{0.6em}
+  专业\underline{\makebox[9em]{\studentmajor}}\quad
+  姓名\underline{\makebox[5em]{\studentname}}\quad
+  学号\underline{\makebox[6em]{\studentnumber}}\par\vspace{0.35em}
+  课程：深度学习实验\qquad 指导教师：\teachername\qquad 报告日期：2026年11月6日\par
+  \vspace{0.2em}\rule{\textwidth}{1.2pt}\par\vspace{0.5em}
+  {\Large\bfseries\reportname}\par
+  {\normalsize Fashion-MNIST 上的 LeNet 对照实验与四种经典网络比较}
+\end{center}
+
+\section{实验目的与共同设置}
+本实验围绕卷积网络的特征提取、优化与泛化开展研究：首先实现 LeNet 风格的分类网络并绘制学习曲线，再依次比较激活函数、Batch Normalization（BN）、第一层卷积核大小、卷积通道数与池化方式，最后实现面向小尺寸图像的 VGG、NiN、GoogLeNet 和 ResNet。共完成 \textbf{10 组 LeNet 配置和 4 组附加网络}，每组均训练 60 轮。
+
+使用 Fashion-MNIST 数据集\cite{fashion}，图像为 $28\times28$ 单通道灰度图，共 10 类。将官方 60,000 张训练图像按类别分层划分为 50,000 张训练图像和 10,000 张验证图像，官方 10,000 张测试图像独立保留。各组共用划分种子 42，每类训练、验证和测试样本数分别为 5,000、1,000 和 1,000。预处理仅使用 \texttt{ToTensor()} 将像素映射到 $[0,1]$，不做数据增强、额外标准化或图像放大。
+
+\begin{table}[H]\centering\small
+\caption{14 组实验共同使用的训练设置}\label{tab:settings}
+\begin{tabular}{llll}\toprule
+设置项 & 取值 & 设置项 & 取值 \\\midrule
+训练轮数 & 60 & 批量大小 & 64 \\
+优化器 & Adam & 初始学习率 & $10^{-3}$ \\
+学习率调度 & 无，保持常数 & 权重衰减 / 显式 L2 & 0 / 0 \\
+训练 / 划分种子 & 42 / 42 & 损失函数 & 交叉熵 \\
+数值精度 & FP32 & 数据加载进程 & 0 \\
+训练设备 & RTX  Laptop GPU & CUDA & 12.8 \\
+Python & 3.10.20 & PyTorch & 2.11.0+cu128 \\
+\bottomrule\end{tabular}
+\end{table}
+
+\textbf{结果概览。}原始 Sigmoid LeNet 的最佳模型测试错误率为 10.28\%，加宽至 24/64 通道的 ReLU+BN LeNet 降至 8.09\%；附加网络中 GoogLeNet 的验证错误率最低，为 6.19\%，其对应测试错误率与 VGG 同为 7.31\%。
+
+\clearpage
+\section{实验设计与比较原则}
+\subsection{14 组实验配置}
+原始曲线与激活函数实验采用 Sigmoid、无 BN 的 LeNet；结构因素实验采用 ReLU+BN、首层 $5\times5$、通道 6/16、平均池化的 LeNet 作为\textbf{共享对照}。共享对照只训练一次，在不同问题中复用其结果。
+
+\begin{table}[H]\centering\small
+\caption{全部配置及其对照关系；通道数按两层卷积的顺序给出}\label{tab:design}
+\begin{tabular}{clll}\toprule
+编号 & 配置 & 相对共享对照的主要变化 & 用途 \\\midrule
+1 & Sigmoid & Sigmoid，关闭 BN & 原始曲线、激活、BN \\
+2 & ReLU & 关闭 BN & 激活、BN \\
+3 & Sigmoid+BN & 激活换为 Sigmoid & BN \\
+4 & ReLU+BN & 无，作为共享对照 & BN、结构、附加网络 \\\midrule
+5 & 核 $3\times3$ & 仅第一层卷积核改为 3 & 卷积核 \\
+6 & 核 $7\times7$ & 仅第一层卷积核改为 7 & 卷积核 \\
+7 & 通道 3/8 & 两层卷积通道均减半 & 网络宽度 \\
+8 & 通道 12/32 & 两层卷积通道均加倍 & 网络宽度 \\
+9 & 通道 24/64 & 两层卷积通道均为 4 倍 & 网络宽度 \\
+10 & 最大池化 & 两处平均池化改为最大池化 & 池化方式 \\\midrule
+11 & VGG+BN & 3 个卷积块，含 Dropout & 附加网络 \\
+12 & NiN+BN & 局部微网络、全局平均池化 & 附加网络 \\
+13 & GoogLeNet+BN & 4 个 Inception 块 & 附加网络 \\
+14 & ResNet（窄版） & 8 个基本残差块，始终含 BN & 附加网络 \\
+\bottomrule\end{tabular}
+\end{table}
+
+\subsection{比较对象与评价维度}
+\begin{enumerate}
+\item \textbf{优化过程：}比较完整 60 轮的训练损失和训练误差；以首次达到验证错误率不高于 10\% 的轮次辅助描述早期学习速度。
+\item \textbf{泛化表现：}以最佳验证错误率选择检查点，再报告同一检查点的测试错误率。验证和测试结果不一致时同时保留。
+\item \textbf{模型代价：}比较可训练参数量。运行耗时受机器负载影响，且日志时间包含训练及三个数据集的评估，不作为严格的推理速度或计算效率排名。
+\end{enumerate}
+
+结构因素对比中，除指定因素及其必然带来的参数量变化外，其余网络设置一致。附加模型则同时改变深度、连接方式和部分正则化结构，因此是\textbf{相同训练条件下的整体实现比较}。
+
+\clearpage
+\section{网络原理与实现}
+\subsection{LeNet 的结构及参数量}
+卷积利用局部连接和空间权重共享提取特征。对输入通道数 $C_{\rm in}$、输出通道数 $C_{\rm out}$、核大小 $k$ 且包含偏置的普通卷积，参数量为
+\begin{equation}
+P_{\rm conv}=C_{\rm out}(C_{\rm in}k^2+1),\qquad
+H_{\rm out}=\left\lfloor\frac{H_{\rm in}+2p-k}{s}\right\rfloor+1.
+\end{equation}
+本实验采用 LeNet 风格结构。首层 $5\times5$ 卷积使用 padding=2 保持输入尺寸，第二层 $5\times5$ 卷积不填充，两次池化均为 $2\times2$、步幅 2。BN 版本在两层卷积和前两层全连接之后、激活之前加入 BN，输出层不加 BN 或 Softmax。
+
+\begin{table}[H]\centering\small
+\caption{标准通道 LeNet 的尺寸变化及无 BN 时的参数量}\label{tab:lenet}
+\begin{tabular}{llllr}\toprule
+层 & 变换 & 输出尺寸（不含批量） & 参数计算 & 参数量 \\\midrule
+输入 & 灰度图像 & $1\times28\times28$ & 无 & 0 \\
+卷积 1 & $5\times5,\ p=2$ & $6\times28\times28$ & $6(25+1)$ & 156 \\
+激活、池化 & $2\times2,\ s=2$ & $6\times14\times14$ & 无 & 0 \\
+卷积 2 & $5\times5,\ p=0$ & $16\times10\times10$ & $16(6\times25+1)$ & 2,416 \\
+激活、池化 & $2\times2,\ s=2$ & $16\times5\times5$ & 无 & 0 \\
+展平 & Flatten & 400 & 无 & 0 \\
+全连接 1 & $400\to120$、激活 & 120 & $(400+1)120$ & 48,120 \\
+全连接 2 & $120\to84$、激活 & 84 & $(120+1)84$ & 10,164 \\
+输出层 & $84\to10$ & 10 & $(84+1)10$ & 850 \\\midrule
+合计 & & & & 61,706 \\
+\bottomrule\end{tabular}
+\end{table}
+
+每个 BN 特征具有可学习缩放和偏移两项参数，因此 BN 版本增加
+\begin{equation}
+P_{\rm BN}=2(6+16+120+84)=452,\qquad P_{\rm total}=62,158.
+\end{equation}
+
+
+\textbf{结构变量的实现。}改变首层核大小时使用 $p=k//2$，故 $k=3,5,7$ 都保持 $28\times28$ 输出，不会改变后续全连接输入维度。改变通道数时，第一层全连接输入自动取 $25C_2$；此时参数增量既来自卷积，也来自分类器。Sigmoid 与 ReLU、平均与最大池化本身均不引入可训练参数。
+
+\clearpage
+\subsection{损失、训练流程与模型选择}
+模型输出 10 个 logits，交叉熵直接接收 logits，无需先显式计算 Softmax。设 $z_{ik}$ 为样本 $i$ 对类别 $k$ 的输出，训练目标和分类错误率为
+\begin{align}
+L_{\rm CE}&=-\frac{1}{N}\sum_{i=1}^{N}\log
+\frac{\exp(z_{i,y_i})}{\sum_{k=1}^{10}\exp(z_{ik})},\\
+\err&=\frac{1}{N}\sum_{i=1}^{N}\mathbb{I}
+\left[\arg\max_k z_{ik}\ne y_i\right].
+\end{align}
+训练损失在一轮参数更新过程中按批次样本数加权平均；训练、验证和测试错误率均在轮末切换到 \texttt{eval()} 后重新遍历对应数据集计算。
+
+\begin{lstlisting}
+criterion = nn.CrossEntropyLoss()
+optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
+for epoch in range(start_epoch, 60):
+    model.train()
+    for images, labels in train_loader:
+        optimizer.zero_grad(set_to_none=True)
+        images, labels = images.to(device), labels.to(device)
+        loss = criterion(model(images), labels)
+        loss.backward()
+        optimizer.step()
+    # evaluate() switches to eval() and disables gradients.
+    train_loss_eval, train_error = evaluate(model, train_eval_loader,
+                                           criterion, device)
+    val_loss, val_error = evaluate(model, val_loader, criterion, device)
+    test_loss, test_error = evaluate(model, test_loader, criterion, device)
+    if val_error < best_val_error:
+        best_val_error = val_error
+        # Save model parameters and the selected epoch.
+\end{lstlisting}
+\smallnote{上述代码节选展示 FP32 主流程；数据搬运、逐轮日志和检查点写入由正式训练入口完成。}
+
+设验证错误率为 $e_t^{\rm val}$，选择规则为
+\begin{equation}
+t^*=\min\operatorname*{arg\,min}_{1\le t\le60}e_t^{\rm val},
+\qquad e_{\rm report}^{\rm test}=e_{t^*}^{\rm test}.
+\end{equation}
+即并列最小时保留较早轮次。\texttt{best.pth} 保存所选模型，\texttt{last.pth} 保存末轮模型、优化器、随机状态和历史，可从中断处续训。测试曲线按实验方案逐轮记录，但不参与反向传播、学习率调整或最佳轮选择。
+
+
+
+\clearpage
+\section{基本实验结果与分析}
+\subsection{要求1：绘制 LeNet 的训练损失与分类误差曲线}
+使用 Sigmoid、无 BN、首层 $5\times5$、通道 6/16 和平均池化。图\ref{fig:sigmoid}展示 60 轮完整曲线，额外给出验证误差，以解释最佳轮选择。
+\reportfigure{curves_sigmoid}{原始 Sigmoid LeNet 的学习曲线。误差单位为百分比，损失为训练交叉熵。}{fig:sigmoid}
+\begin{table}[H]\centering\small
+\caption{Sigmoid LeNet 的关键轮次；第 59 轮为验证集选中的模型}
+\begin{tabular}{lrrrr}\toprule
+轮次 & 训练损失 & 训练误差（\%） & 验证误差（\%） & 测试误差（\%） \\\midrule
+1 & 1.2585 & 32.12 & 31.77 & 32.86 \\
+20 & 0.3081 & 11.23 & 11.49 & 12.85 \\
+59（最佳） & 0.1835 & 6.50 & 9.22 & 10.28 \\
+60（末轮） & 0.1802 & 6.35 & 9.22 & 10.38 \\
+\bottomrule\end{tabular}
+\end{table}
+\textbf{结果分析。}前 20 轮训练损失快速下降，但验证误差仍有改善空间；延长至 60 轮后，最佳验证误差由前 20 轮的 11.49\% 降至 9.22\%，相应模型测试误差由 12.85\% 降至 10.28\%，分别降低 2.27 和 2.57 个百分点。因此最初 20 轮不足以充分观察该配置的表现。第 59、60 轮验证误差相同，按并列时保留较早轮次的规则选择第 59 轮。
+
+后期训练误差继续下降，验证误差的改善趋缓，训练与验证之间的差距扩大。
+
+\clearpage
+\subsection{要求2：比较 Sigmoid 与 ReLU 激活函数}
+固定网络结构、平均池化和无 BN 设置，仅替换四个隐藏层位置的激活函数。两组参数量均为 61,706。
+\reportfigure{compare_activation}{无 BN 时的激活函数比较；两组均训练 60 轮。}{fig:activation}
+\begin{table}[H]\centering\small
+\caption{激活函数对比；阈值轮表示首次验证误差不高于 10\% 的轮次}
+\begin{tabular}{lrrrr}\toprule
+配置 & 最佳轮 & 验证误差（\%） & 对应测试误差（\%） & 阈值轮 \\\midrule
+\inputtable{tables/activation_rows.tex}
+\bottomrule\end{tabular}
+\end{table}
+\textbf{结果分析。}ReLU 在第 11 轮首次达到验证误差不高于 10\%，Sigmoid 到第 37 轮才达到。ReLU 的最佳验证误差下降 1.35 个百分点，对应测试误差下降 1.08 个百分点。训练曲线也显示 ReLU 的拟合速度明显更快；在本组相同预算下，ReLU 同时改善了优化速度和最终泛化结果。
+
+Sigmoid 的导数为 $\sigma(x)(1-\sigma(x))$，最大值为 $1/4$，输入绝对值较大时趋近于零；ReLU 在正半轴的导数为 1。这为速度差异提供了合理解释。ReLU 末轮训练误差为 1.50\%，验证误差为 8.63\%，训练与验证之间仍有明显差距。
+
+\clearpage
+\subsection{要求3：加入 Batch Normalization}
+分别在 Sigmoid 和 ReLU 网络中加入 BN，形成 $2\times2$ 对照。BN 在训练时按批次标准化特征，并学习缩放和偏移；评估时使用运行统计量\cite{bn}。四组共享卷积核、通道数和平均池化设置。
+\reportfigure{compare_batchnorm}{激活函数与 BN 的联合对照。加入 BN 后早期误差下降更快。}{fig:bn}
+\begin{table}[H]\centering\small
+\caption{BN 对早期学习及最佳模型结果的影响；阈值定义同前}
+\begin{tabular}{lrrrr}\toprule
+配置 & 最佳轮 & 验证误差（\%） & 对应测试误差（\%） & 阈值轮 \\\midrule
+\inputtable{tables/batchnorm_rows.tex}
+\bottomrule\end{tabular}
+\end{table}
+\textbf{结果分析。}加入 BN 后，Sigmoid 的阈值轮从 37 提前到 6，ReLU 从 11 提前到 2，说明 BN 在两种激活下都明显加快了早期学习。
+
+BN 对最终分类表现的影响随激活函数而变化。Sigmoid 加入 BN 后，最佳验证误差由 9.22\% 降至 8.07\%，对应测试误差由 10.28\% 降至 9.59\%；ReLU 加入 BN 后，最佳验证误差由 7.87\% 升至 8.15\%，上升 0.28 个百分点，对应测试误差由 9.20\% 降至 8.65\%，下降 0.55 个百分点。
+
+\clearpage
+\subsection{要求4：改变第一层卷积核大小}
+采用 ReLU+BN、通道 6/16 和平均池化，仅比较第一层 $3\times3$、$5\times5$、$7\times7$ 卷积。对应 padding 为 1、2、3，保证首层输出尺寸一致；第二层始终保持 $5\times5$。
+\reportfigure{compare_kernel}{第一层卷积核大小对学习过程的影响；后续特征尺寸和分类器维度一致。}{fig:kernel}
+\begin{table}[H]\centering\small
+\caption{首层卷积核对比；ReLU+BN 行即 $5\times5$ 对照}
+\begin{tabular}{lrrrr}\toprule
+配置 & 参数量 & 最佳轮 & 验证误差（\%） & 对应测试误差（\%） \\\midrule
+\inputtable{tables/kernel_rows.tex}
+\bottomrule\end{tabular}
+\end{table}
+\textbf{结果分析。}三个配置的最佳验证误差分别为 8.34\%、8.15\% 和 8.39\%，$5\times5$ 核取得最低的验证和对应测试误差，三组最佳验证误差的最大差距为 0.24 个百分点。
+
+首层参数随 $k^2$ 增长，整个模型的参数量为 62,062--62,302，最多相差 240 个。三组的主要结构差异是首层感受野：较大的卷积核聚合更大邻域的信息，同时增加边界填充。在本组设置下，采用 $5\times5$ 核的网络分类表现最好。
+
+\clearpage
+\subsection{要求5：改变卷积层输出通道数}
+固定 ReLU+BN、首层 $5\times5$ 和平均池化，将两层通道设为 3/8、6/16、12/32、24/64。全连接隐藏层保持 120 和 84，第一层全连接输入随第二层通道数同步变化。
+\reportfigure{compare_channels}{四种通道宽度的学习曲线；增宽同时影响卷积与第一层全连接参数量。}{fig:channels}
+\begin{table}[H]\centering\small
+\caption{通道数对比；ReLU+BN 行即 6/16 对照}
+\begin{tabular}{lrrrr}\toprule
+配置 & 参数量 & 最佳轮 & 验证误差（\%） & 对应测试误差（\%） \\\midrule
+\inputtable{tables/channels_rows.tex}
+\bottomrule\end{tabular}
+\end{table}
+\textbf{结果分析。}通道逐步增宽时，最佳验证误差按 8.77\%、8.15\%、7.51\%、7.20\% 递减，对应测试误差也依次下降。本次宽度序列显示，窄网络的容量限制了效果，增加特征通道有助于提高拟合与泛化能力。24/64 配置是 10 组 LeNet 中验证误差最低的配置，测试错误率为 8.09\%，即准确率 91.91\%。
+
+相对 6/16 对照，24/64 的参数量增至约 3.91 倍，验证和对应测试误差分别降低 0.95、0.56 个百分点；从 12/32 继续增宽至 24/64，参数约翻倍，验证收益缩小到 0.31 个百分点。24/64 末轮训练误差仅 0.10\%，说明容量增大也增强了拟合训练集的能力。
+
+\clearpage
+\subsection{要求6：比较平均池化与最大池化}
+保持 ReLU+BN、首层 $5\times5$ 和通道 6/16，将两处 $2\times2$ 平均池化同时替换为相同核大小、相同步幅的最大池化。特征尺寸和参数量保持不变，均为 62,158 个参数。
+\reportfigure{compare_pooling}{平均池化与最大池化的对比；两者具有相同下采样尺寸。}{fig:pooling}
+\begin{table}[H]\centering\small
+\caption{池化方式对比；ReLU+BN 行使用平均池化}
+\begin{tabular}{lrrr}\toprule
+配置 & 最佳轮 & 验证误差（\%） & 对应测试误差（\%） \\\midrule
+\inputtable{tables/pooling_rows.tex}
+\bottomrule\end{tabular}
+\end{table}
+\textbf{结果分析。}平均池化的最佳验证误差为 8.15\%，最大池化为 8.70\%；对应测试误差分别为 8.65\% 和 9.77\%。平均池化在本次设置下两项指标均更优，而最大池化末轮训练误差可降至 0.39\%，低于平均池化的 0.52\%。这说明训练集拟合更充分不必然意味着测试表现更好。
+
+平均池化对邻域响应取均值，保留区域的整体响应；最大池化强调局部最强激活。当前图像尺寸小、网络较浅，平均聚合可能更适合保留分类所需的整体信息。
+
+\clearpage
+\section{附加实验：四种经典卷积网络}
+\subsection{实现结构与适配说明}
+四个附加网络均从随机初始化开始训练，不使用预训练参数；输入仍为 $1\times28\times28$。它们保留各网络的关键结构思想，并缩减通道或层数以适应小图像。
+
+\begin{table}[H]\centering\small
+\caption{附加网络的实现与参数量}\label{tab:architectures}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{10.7cm}r}\toprule
+模型 & 本实验结构 & 参数量 \\\midrule
+VGG+BN & 卷积块为 $(1,32)$、$(2,64)$、$(2,128)$，括号表示卷积层数与通道数；卷积均为 $3\times3$，每块后接最大池化，尺寸 $28\to14\to7\to3$；分类器为 $1152\to512\to512\to10$，两处 Dropout 概率为 0.5。 & 1,135,722 \\
+NiN+BN & 三个特征块的通道为 32、64、128，每块由空间卷积和两个 $1\times1$ 卷积构成；池化后尺寸为 $13\to6\to2$，含 Dropout(0.5)；输出 NiN 块为 10 通道，再作全局平均池化，不使用全连接层。 & 181,830 \\
+GoogLeNet +BN & $3\times3$ 首层，之后使用 4 个 Inception 块，块输出通道依次为 128、240、256、256；含两次下采样，尺寸 $28\to14\to7$；全局平均池化后接 $256\to10$ 分类器。 & 378,002 \\
+ResNet （窄版） & $3\times3$、步幅 1 的首层；4 个阶段各 2 个基本残差块，通道为 16/32/64/128，阶段间步幅 2；全局平均池化后分类，保持 ResNet-18 的主分支层数安排。 & 701,178 \\
+\bottomrule\end{tabular}
+\end{table}
+
+VGG 用连续小卷积核叠加非线性变换\cite{vgg}；NiN 的 $1\times1$ 卷积在每个空间位置混合通道，并以全局平均池化减少对大规模全连接分类器的依赖\cite{nin}。本实现 NiN 输出块不加 BN，但保留其卷积后的 ReLU。
+
+Inception 使用 $1\times1$、$1\times1\to3\times3$、$1\times1\to5\times5$ 和池化后 $1\times1$ 四条路径，按通道拼接，用于组合不同空间尺度的特征\cite{googlenet}。残差块计算
+\begin{equation}
+y=\operatorname{ReLU}\big(F(x)+S(x)\big),
+\end{equation}
+其中 $F$ 包含两层卷积，尺寸一致时 $S(x)=x$，通道或步幅改变时采用 $1\times1$ 投影捷径\cite{resnet}。
+
+VGG、NiN 和 GoogLeNet 的特征卷积启用 BN，ResNet 的 BN 是固定结构。VGG 与 NiN 还包含 Dropout，其他两者没有；这属于网络实现差异。
+\clearpage
+\subsection{附加网络的学习曲线与结果}
+四个附加网络与共享对照 LeNet 使用表\ref{tab:settings}的设置。各自按验证误差选择最佳轮次，再报告相应测试结果。
+\reportfigure{compare_bonus}{四种附加网络与 ReLU+BN LeNet 的训练及评估曲线。图例中的 ResNet 为窄版。}{fig:bonus}
+\begin{table}[H]\centering\small
+\caption{附加网络与共享对照的比较}
+\begin{tabular}{lrrrr}\toprule
+配置 & 参数量 & 最佳轮 & 验证误差（\%） & 对应测试误差（\%） \\\midrule
+\inputtable{tables/bonus_rows.tex}
+\bottomrule\end{tabular}
+\end{table}
+\textbf{结果分析。}四个附加实现的最佳验证误差和对应测试误差均低于共享对照。GoogLeNet 的最佳验证误差最低，为 6.19\%，相对 LeNet 降低 1.96 个百分点；其测试误差为 7.31\%，降低 1.34 个百分点。VGG 同样达到 7.31\% 的测试误差，但最佳验证误差略高于 GoogLeNet。
+
+VGG 和 ResNet 分别在第 14、22 轮取得最佳验证结果，NiN 和 GoogLeNet 分别在第 55、54 轮取得，说明相同训练预算下各结构的学习进程不同。NiN 使用 181,830 个参数，测试错误率为 8.25\%；加宽至 24/64 的 LeNet 使用 242,806 个参数，测试错误率为 8.09\%。
+
+\clearpage
+\section{全部实验汇总与综合讨论}
+\subsection{14 组结果汇总}
+表\ref{tab:all}按实验设计顺序列出全部配置。所有百分数以实际样本错误数计算，保留两位小数。
+
+\begin{table}[H]\centering\small
+\caption{14 组实验的完整汇总（每组 60 轮，训练种子 42）}\label{tab:all}
+\begin{tabular}{lrrrr}\toprule
+配置 & 可训练参数量 & 最佳轮 & 验证误差（\%） & 对应测试误差（\%） \\\midrule
+\inputtable{tables/all_results.tex}
+\bottomrule\end{tabular}
+\end{table}
+
+\textbf{结果比较。}前四行构成激活函数与 BN 的配对比较；核大小、通道和池化实验以 ReLU+BN 行为共同对照；最后四行比较完整网络替换带来的整体收益。
+
+\textbf{最佳验证结果。}GoogLeNet+BN 的验证误差最低，其第 54 轮模型测试准确率为 $100\%-7.31\%=92.69\%$。
+
+\textbf{与原始 LeNet 的差距。}从 Sigmoid LeNet 到 GoogLeNet，验证误差由 9.22\% 降至 6.19\%，测试误差由 10.28\% 降至 7.31\%，分别下降 3.03、2.97 个百分点。
+
+\clearpage
+\subsection{整体排序与参数量}
+\reportfigure{compare_summary}{14 组配置的最佳验证误差与对应测试误差，两图均按最佳验证误差排序。}{fig:summary}
+
+\textbf{GoogLeNet 以更少参数取得较好的分类表现。}VGG 有 1,135,722 个参数，GoogLeNet 有 378,002 个，约为其 33.3\%；两者测试错误率均为 7.31\%，GoogLeNet 的验证错误率更低。对当前任务，GoogLeNet 在参数量与验证效果的组合上更有优势。
+
+\textbf{LeNet 内部的选择。}通道 24/64 的 LeNet 参数为 242,806，约为 GoogLeNet 的 64.2\%；其测试错误率为 8.09\%，比 GoogLeNet 高 0.78 个百分点。加宽 LeNet 保留了两层卷积的简单结构，在较少参数下取得 91.91\% 的测试准确率。
+
+\textbf{验证与测试指标的排序差异。}NiN 的最佳验证错误率 7.14\% 略低于加宽 LeNet 的 7.20\%，对应测试错误率 8.25\% 略高于后者的 8.09\%；ReLU 与 ReLU+BN 也出现类似排序差异。
+
+\clearpage
+\subsection{训练充分性、过拟合与末轮模型}
+图\ref{fig:relu_bn}单独展示共享对照的完整曲线。该网络早期误差迅速下降，之后训练误差继续降低，而验证和测试误差主要在较窄范围内波动。
+\reportfigure{curves_relu_bn}{ReLU+BN LeNet 的学习曲线。训练拟合继续改善，但验证表现不随轮数单调改善。}{fig:relu_bn}
+\begin{table}[H]\centering\small
+\caption{代表性配置的最佳轮与末轮比较；全部误差单位为 \%}\label{tab:overfit}
+\begin{tabular}{lrrrrr}\toprule
+配置 & 最佳轮 & 最佳验证 & 末轮训练 & 末轮验证 & 末轮测试 \\\midrule
+Sigmoid & 59 & 9.22 & 6.35 & 9.22 & 10.38 \\
+Sigmoid+BN & 31 & 8.07 & 1.51 & 9.52 & 9.99 \\
+ReLU+BN & 11 & 8.15 & 0.52 & 8.40 & 9.27 \\
+通道 24/64 & 35 & 7.20 & 0.10 & 7.41 & 8.02 \\
+GoogLeNet+BN & 54 & 6.19 & 0.63 & 6.90 & 7.90 \\
+\bottomrule\end{tabular}
+\end{table}
+
+\textbf{结果分析。}Sigmoid+BN 在第 31 轮验证误差为 8.07\%，末轮升至 9.52\%，同时末轮训练误差为 1.51\%。ReLU+BN 末轮训练与测试错误率相差 8.75 个百分点。这些结果呈现出训练集拟合持续增强、泛化收益停滞或回退的过拟合现象。
+
+通道 24/64 的 LeNet 在第 35 轮取得最低验证误差 7.20\%，对应测试误差为 8.09\%；到第 60 轮，验证误差升至 7.41\%，测试误差降至 8.02\%。这一变化展示了后期验证与测试曲线的不同波动。
+
+\clearpage
+\subsection{实验结论与改进方向}
+\textbf{本次实验得到以下结论。}
+\begin{enumerate}
+\item \textbf{ReLU 和 BN 加快早期学习。}无 BN 时，ReLU 将首次达到验证错误率不高于 10\% 的轮次从 37 提前至 11；加入 BN 后，Sigmoid 和 ReLU 分别在第 6、2 轮达到该阈值。
+\item \textbf{增加通道数改善了 LeNet 的分类表现。}通道从 3/8 增至 24/64 时，最佳验证误差由 8.77\% 降至 7.20\%，对应测试误差由 9.92\% 降至 8.09\%；首层 $5\times5$ 核和平均池化在各自对照中表现最好。
+\item \textbf{GoogLeNet 取得最佳验证结果。}其验证错误率为 6.19\%，测试错误率与 VGG 同为 7.31\%，参数量约为 VGG 的三分之一。
+\item \textbf{后期训练出现明显的泛化差距。}多个模型的训练误差继续下降，验证表现趋于稳定或回退，最佳检查点早于第 60 轮，体现了训练损失降低不等于泛化持续改善。
+\end{enumerate}
+
+
+\textbf{进一步改进的方向。}若需要更可靠地判断小幅差异，应先对少量候选配置增加独立训练种子，并保留验证选模规则；若研究网络机制，应分别开展去除残差捷径、改变 Inception 分支等组件消融。若研究部署价值，再在统一硬件、批量和预热条件下测量延迟与显存。
+
+\clearpage
+\appendix
+\section{复现方法与结果来源}
+\subsection{运行入口}
+以下命令在项目根目录运行，训练命令保留与本报告相同的设置。正式批量结果采用 \texttt{<配置>\_s42} 命名。
+\begin{lstlisting}[language={}]
+conda activate D:/conda_envs/dl-lab
+python -m lab02.run_experiments --seeds 42 --epochs 60 --batch-size 64 --precision fp32 --lr 0.001
+python -m lab02.run_experiments --only vgg_bn nin_bn googlenet_bn resnet --seeds 42 --epochs 60 --batch-size 64 --precision fp32 --lr 0.001
+python -m lab02.plot
+python -m lab02.report.prepare_report
+\end{lstlisting}
+
+
+\subsection{结果文件及指标对应关系}
+\begin{table}[H]\centering\small
+\caption{本报告使用的数据与实现来源}
+\begin{tabular}{>{\raggedright\arraybackslash}p{5.7cm}>{\raggedright\arraybackslash}p{10cm}}\toprule
+相对 \texttt{lab02/} 的位置 & 内容与用途 \\\midrule
+\texttt{experiments.py} & 14 组参数定义及各对照组的成员关系。 \\
+\texttt{models/} & LeNet 与四种附加网络的实际结构和参数实现。 \\
+\texttt{data.py}、\texttt{engine.py}、\texttt{train.py} & 数据划分、训练评估、最佳轮选择和检查点保存。 \\
+各结果目录的 \texttt{config.json} & 实际训练设置、运行设备、软件版本。 \\
+各结果目录的 \texttt{history.csv} & 每组第 1--60 轮损失、分类误差、学习率及耗时；本报告所有学习曲线的原始来源。 \\
+各结果目录的 \texttt{summary.json} & 参数量、最佳验证轮次与该模型的测试指标。 \\
+\texttt{report/tables/summary.csv} & 全部 14 组的机器可读汇总，另含末轮指标及平均轮耗时。 \\
+\texttt{report/prepare\_report.py} & 从原始记录核对共同设置、最佳轮和汇总值，生成本文矢量图及表格。 \\
+\bottomrule\end{tabular}
+\end{table}
+
+\clearpage
+\section{完整末轮指标与参考文献}
+\begin{table}[H]\centering\small
+\caption{最佳轮与第 60 轮完整对照；所有误差单位为 \%}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lrrrrrr}\toprule
+配置 & 最佳轮 & 最佳验证 & 对应测试 & 末轮训练 & 末轮验证 & 末轮测试 \\\midrule
+\inputtable{tables/final_results.tex}
+\bottomrule\end{tabular}
+\end{table}
+
+\begingroup\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{4pt}
+\bibitem{fashion} Xiao H, Rasul K, Vollgraf R. Fashion-MNIST: a Novel Image Dataset for Benchmarking Machine Learning Algorithms. 2017. \url{https://arxiv.org/abs/1708.07747}.
+\bibitem{bn} Ioffe S, Szegedy C. Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift. 2015. \url{https://arxiv.org/abs/1502.03167}.
+\bibitem{vgg} Simonyan K, Zisserman A. Very Deep Convolutional Networks for Large-Scale Image Recognition. 2014. \url{https://arxiv.org/abs/1409.1556}.
+\bibitem{nin} Lin M, Chen Q, Yan S. Network In Network. 2013. \url{https://arxiv.org/abs/1312.4400}.
+\bibitem{googlenet} Szegedy C, et al. Going Deeper with Convolutions. 2014. \url{https://arxiv.org/abs/1409.4842}.
+\bibitem{resnet} He K, Zhang X, Ren S, Sun J. Deep Residual Learning for Image Recognition. 2015. \url{https://arxiv.org/abs/1512.03385}.
+\end{thebibliography}
+\endgroup
+\end{document}
