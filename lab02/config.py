@@ -64,7 +64,10 @@ def parse_args():
     )
 
     training = parser.add_argument_group("训练设置")
-    training.add_argument("--epochs", type=int, default=20)
+    training.add_argument(
+        "--epochs", type=int, default=None,
+        help="训练总轮数；新训练默认 20，续训默认沿用检查点，显式指定可延长训练",
+    )
     training.add_argument("--batch-size", type=int, default=64)
     training.add_argument("--seed", type=int, default=42)
     training.add_argument(
@@ -92,7 +95,13 @@ def parse_args():
 
     args = parser.parse_args()
 
-    if args.epochs <= 0 or args.batch_size <= 0 or args.lr <= 0:
+    if args.epochs is None and not args.resume:
+        args.epochs = 20
+
+    if (
+        (args.epochs is not None and args.epochs <= 0)
+        or args.batch_size <= 0 or args.lr <= 0
+    ):
         parser.error("epochs、batch-size 和 lr 必须大于 0")
 
     if any(channel <= 0 for channel in args.channels):

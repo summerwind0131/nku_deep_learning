@@ -199,12 +199,16 @@ def main():
         config = checkpoint["config"]
         run_dir = checkpoint_path.parent
         start_epoch = checkpoint["completed_epochs"]
+        if args.epochs is not None:
+            if args.epochs < start_epoch:
+                raise ValueError(f"--epochs 是总轮数，不能小于已完成的 {start_epoch} 轮")
+            config["epochs"] = args.epochs
         history = checkpoint["history"]
         best_val_error = checkpoint["best_val_error"]
         best_epoch = checkpoint["best_epoch"]
         print(
             f"从 {checkpoint_path} 续训：已完成 {start_epoch}/{config['epochs']} 轮；"
-            "训练配置以检查点为准"
+            "其余训练配置以检查点为准"
         )
     else:
         if (
@@ -277,6 +281,9 @@ def main():
 
     # 模型和数据初始化完成后再恢复随机状态，保证续训与连续训练对齐。
     restore_rng_state(rng_state, train_loader)
+
+    if start_epoch < config["epochs"]:
+        (run_dir / "summary.json").unlink(missing_ok=True)
 
     for epoch in range(start_epoch, config["epochs"]):
         start_time = time.perf_counter()
