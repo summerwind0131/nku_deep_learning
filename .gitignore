@@ -38,6 +38,14 @@ results/
 !/lab02/results/*_s42/config.json
 !/lab02/results/*_s42/history.csv
 !/lab02/results/*_s42/summary.json
+# Keep compact records for the 29 formal Lab03 experiments (seed 42).
+!/lab03/results/
+/lab03/results/*
+!/lab03/results/*_s42/
+/lab03/results/*_s42/*
+!/lab03/results/*_s42/config.json
+!/lab03/results/*_s42/history.csv
+!/lab03/results/*_s42/summary.json
 wandb/
 checkpoints/
 *.pth
