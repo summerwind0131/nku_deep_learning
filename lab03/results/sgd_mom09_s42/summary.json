@@ -1,0 +1,16 @@
+{
+  "num_params": 61706,
+  "precision": "fp32",
+  "init_weight_l2_norm": 21.7038516998291,
+  "best_epoch": 35,
+  "best_val_error": 0.0874,
+  "best_model_test_loss": 0.61042216796875,
+  "best_model_test_error": 0.091,
+  "final_epoch": 40,
+  "final_train_loss": 0.01282400634765625,
+  "final_train_error": 0.00266,
+  "final_val_error": 0.0887,
+  "final_test_error": 0.0899,
+  "final_weight_l2_norm": 47.11560821533203,
+  "total_train_seconds": 62.69168239999635
+}
