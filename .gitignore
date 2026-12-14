@@ -68,11 +68,14 @@ _netrc
 **/report/tmp/
 **/report/archive/
 /lab01/submission/
+/lab02/submission/
+/lab03/submission/
 # Superseded local report exports; the final report stays tracked.
 /lab01/report/output/pdf/2412526-史峰源-实验1.pdf
 /lab01/report/output/pdf/2412526-史峰源-实验1-最终版.pdf
 /lab02/report/*.pdf
 /lab02/report/output/pdf/2412526-史峰源-实验2.pdf
+/lab02/report/output/pdf/2412526-史峰源-实验2-修订版.pdf
 *.aux
 *.bbl
 *.bcf

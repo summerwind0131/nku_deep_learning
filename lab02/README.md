@@ -99,6 +99,6 @@ python -m lab02.run_experiments --bonus --seeds 42 --epochs 60 --batch-size 64 -
 
 表中的测试结果来自验证误差最低轮次的模型。单种子结果不显示种子间标准差；末轮指标另列，避免与最佳模型指标混淆。
 
-14 组实验的完整报告见 [实验二报告 PDF](report/output/pdf/2412526-史峰源-实验2-修订版.pdf)，LaTeX 源文件及图表复现、编译方法见 [报告说明](report/README.md)。
+14 组实验的完整报告见 [实验二报告 PDF](report/output/pdf/2412526-史峰源-实验2-提交版.pdf)，LaTeX 源文件及图表复现、编译方法见 [报告说明](report/README.md)。
 
 独立提交时保留源码、依赖和运行说明；数据集及大体积权重无需随源码打包。运行入口为 `python -m lab02.train`，不是直接运行文件路径。

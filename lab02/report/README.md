@@ -1,14 +1,14 @@
 # 实验二报告
 
-正式报告为 [2412526-史峰源-实验2-修订版.pdf](output/pdf/2412526-史峰源-实验2-修订版.pdf)，共 18 页，沿用 Lab01 的 LaTeX 版式和学生信息。包含 14 组实验、9 张矢量图、15 张表格、对照分析、参数量推导、结论与参考文献。
+正式报告为 [2412526-史峰源-实验2-提交版.pdf](output/pdf/2412526-史峰源-实验2-提交版.pdf)，共 18 页，沿用 Lab01 的 LaTeX 版式和学生信息，首页附 GitHub 仓库链接。包含 14 组实验、9 张矢量图、15 张表格、对照分析、参数量推导、结论与参考文献。
 
 ## 编译现有报告
 
 在本目录执行（需要带有 ctex 和 Fandol 字体的 XeLaTeX）：
 
 ```powershell
-xelatex -interaction=nonstopmode -halt-on-error -jobname="2412526-史峰源-实验2-修订版" -output-directory=output/pdf "2412526-史峰源-实验2.tex"
-xelatex -interaction=nonstopmode -halt-on-error -jobname="2412526-史峰源-实验2-修订版" -output-directory=output/pdf "2412526-史峰源-实验2.tex"
+xelatex -interaction=nonstopmode -halt-on-error -jobname="2412526-史峰源-实验2-提交版" -output-directory=output/pdf "2412526-史峰源-实验2.tex"
+xelatex -interaction=nonstopmode -halt-on-error -jobname="2412526-史峰源-实验2-提交版" -output-directory=output/pdf "2412526-史峰源-实验2.tex"
 ```
 
 编译使用本目录中的 `figures/print/*.pdf` 和 `tables/*.tex`；复制源文件时需要一起保留。这些图表已经生成，单独编译报告不需要训练环境或模型权重。
