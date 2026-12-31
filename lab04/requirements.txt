@@ -1,0 +1,3 @@
+# 本地环境：Python 3.10.20，PyTorch CUDA 12.8 构建。
+torch==2.11.0
+matplotlib==3.10.9
