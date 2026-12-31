@@ -46,6 +46,16 @@ results/
 !/lab03/results/*_s42/config.json
 !/lab03/results/*_s42/history.csv
 !/lab03/results/*_s42/summary.json
+# Keep the training and generation records for the formal Lab04 run.
+!/lab04/results/
+/lab04/results/*
+!/lab04/results/lstm_s42/
+/lab04/results/lstm_s42/*
+!/lab04/results/lstm_s42/config.json
+!/lab04/results/lstm_s42/history.csv
+!/lab04/results/lstm_s42/summary.json
+!/lab04/results/lstm_s42/generation_history.json
+!/lab04/results/lstm_s42/generations.json
 wandb/
 checkpoints/
 *.pth
@@ -70,6 +80,7 @@ _netrc
 /lab01/submission/
 /lab02/submission/
 /lab03/submission/
+/lab04/submission/
 # Superseded local report exports; the final report stays tracked.
 /lab01/report/output/pdf/2412526-史峰源-实验1.pdf
 /lab01/report/output/pdf/2412526-史峰源-实验1-最终版.pdf
@@ -110,4 +121,4 @@ Desktop.ini
 /pytorch_fundamentals.py
 /torch_autoguard.py
 
-/lab04/实验四.pptx
+/lab04/实验四*.pptx
