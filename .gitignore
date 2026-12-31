@@ -108,6 +108,7 @@ _netrc
 # Editor and OS files
 .idea/
 .vscode/
+~$*.pptx
 *.swp
 *.swo
 *~
