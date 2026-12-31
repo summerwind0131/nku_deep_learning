@@ -1,0 +1,314 @@
+% 在本目录用 XeLaTeX 编译两次。训练曲线见 figures/print/curves_lstm.pdf。
+\documentclass[UTF8,11pt,a4paper,fontset=fandol]{ctexart}
+\usepackage[left=2cm,right=2cm,top=2.4cm,bottom=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,array,graphicx,xcolor}
+\usepackage{float,caption,fancyhdr,listings,enumitem,hyperref,needspace}
+\hypersetup{hidelinks,pdftitle={实验四：循环网络},pdfauthor={史峰源}}
+\definecolor{PBlue}{HTML}{3368A5}
+\definecolor{PGray}{HTML}{677280}
+\captionsetup{font=small,labelfont=bf,labelsep=quad,skip=9pt}
+\setlist{leftmargin=2em,itemsep=5pt,parsep=2pt,topsep=7pt}
+\setlength{\parskip}{5pt}
+\setlength{\headheight}{15pt}
+\setlength{\intextsep}{15pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{18pt plus 2pt minus 2pt}
+\renewcommand{\arraystretch}{1.3}
+\linespread{1.22}
+\setlength{\emergencystretch}{2em}
+\ctexset{section={beforeskip=20pt,afterskip=12pt},
+  subsection={beforeskip=16pt,afterskip=9pt}}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small 深度学习实验}
+\fancyhead[R]{\small 实验四：循环网络}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\lstset{language=Python,basicstyle=\ttfamily\fontsize{9.2}{12.4}\selectfont,
+  keywordstyle=\color{PBlue},commentstyle=\color{PGray},
+  backgroundcolor=\color{black!3},frame=single,rulecolor=\color{black!15},
+  breaklines=true,columns=fullflexible,showstringspaces=false,tabsize=4,
+  framesep=6pt,xleftmargin=7pt,xrightmargin=7pt,
+  aboveskip=9pt,belowskip=9pt}
+\newcommand{\reportname}{实验四：循环网络}
+\newcommand{\studentname}{史峰源}
+\newcommand{\studentnumber}{2412526}
+\newcommand{\studentmajor}{智能科学与技术}
+\newcommand{\teachername}{李欢}
+\definecolor{PromptRed}{HTML}{B53732}
+\newcommand{\sample}[1]{\texttt{\textcolor{PGray}{[}#1\textcolor{PGray}{]}}}
+\newcommand{\resultrow}[5]{%
+  #1 & \textcolor{PromptRed}{\underline{\textcolor{black}{\texttt{#2}}}} & #4 & #5 \\
+     & \sample{#3} & & \\}
+\raggedbottom
+\begin{document}
+\thispagestyle{empty}
+\begin{center}
+  {\LARGE\bfseries 深\,度\,学\,习\,实\,验\,报\,告}\par\vspace{0.6em}
+  专业\underline{\makebox[9em]{\studentmajor}}\quad
+  姓名\underline{\makebox[5em]{\studentname}}\quad
+  学号\underline{\makebox[6em]{\studentnumber}}\par\vspace{0.35em}
+  课程：深度学习实验\qquad 指导教师：\teachername\qquad 报告日期：2026年12月31日\par
+  \vspace{0.2em}\rule{\textwidth}{1.2pt}\par\vspace{0.5em}
+  {\Large\bfseries\reportname}\par
+  {\normalsize 基于字符级 LSTM 的《时间机器》句子生成}
+  \par\vspace{0.5em}
+  {\small 课程代码仓库：\url{https://github.com/summerwind0131/nku_deep_learning}}
+\end{center}
+
+\section{实验目的与共同设置}
+本实验以 H. G. Wells 的英文小说《时间机器》（\textit{The Time Machine}）为语料，训练长短期记忆网络（LSTM），让它根据给定的提示词续写句子。以 \texttt{when he wakes up} 为例，模型先读完提示词，再逐个预测后续字符。每条提示词均续写 50 个字符，空格计入长度。
+
+实验从两个角度考察模型。首先，在保留的原文上给定真实上文，统计模型预测下一个字符的准确率和困惑度（PPL）。其次，对课件指定的 10 条提示词分别生成文本，观察模型能否拼出单词、接续句意，以及不同的提示词能否引出不同的内容。
+
+\begin{table}[H]\centering\small
+\caption{字符级 LSTM 的网络与训练设置}\label{tab:settings}
+\begin{tabular}{llll}\toprule
+设置项 & 取值 & 设置项 & 取值 \\\midrule
+循环层 & 单层、单向 LSTM & 词表大小 & 27 \\
+字符嵌入维度 & 64 & 隐藏状态维度 & 256 \\
+批量大小 & 32 & 截断长度 & 64 个时间步 \\
+优化器 & Adam & 学习率 & 固定为 $10^{-3}$ \\
+损失函数 & 字符级交叉熵 & 梯度裁剪阈值 & 2-范数上限为 1 \\
+训练轮数 & 100 & 随机种子 & 42 \\
+Python & 3.10.20 & CUDA & 12.8 \\
+PyTorch & 2.11.0+cu128 & 默认解码方式 & 贪心解码 \\
+\bottomrule\end{tabular}
+\end{table}
+
+\textbf{主要结果。}第 18 轮的验证困惑度最低，为 \textbf{4.0040}。该轮模型在测试集上正确预测了 8,671 个目标字符中的 4,926 个，字符准确率为 \textbf{56.81\%}，困惑度为 \textbf{4.1138}。继续训练到第 100 轮，验证困惑度升至 7.4645。
+
+10 条提示词共得到 8 种不同的续写。其中，第 7、8、9 条的末尾分别是 \texttt{stop}、\texttt{wakes up} 和 \texttt{himself}，生成的 50 个字符却完全相同。表~\ref{tab:prompts} 列出全部原始输出，第~\ref{sec:analysis} 节分析这一现象。
+
+\clearpage
+\section{语料处理与网络结构}
+\subsection{从原文构造输入和标签}
+参照教材第 8.2 节\cite{d2l}，将连续的非英文字母替换成一个空格，转为小写并去掉首尾空格。清洗后共 173,427 个字符。空格编码为 0，字母 \texttt{a} 至 \texttt{z} 依次编码为 1 至 26。
+
+第 $t$ 步的输入为字符 $x_t$，标签为下一字符 $x_{t+1}$。以原文开头的 \texttt{the time} 为例，输入是 \texttt{the tim}，标签是 \texttt{he time}。读到 \texttt{the} 时应预测空格，读到空格时应预测 \texttt{t}。
+
+\begin{table}[H]\centering\small
+\caption{按原文顺序划分语料后，各段实际参与预测的字符对数}\label{tab:data}
+\begin{tabular}{lrrrrr}\toprule
+数据段 & 占比 & 字符数 & 并行文本流数 & 每条流的时间步数 & 字符对数 \\\midrule
+训练 & 90\% & 156,084 & 32 & 4,877 & 156,064 \\
+验证 & 5\%  & 8,671   & 1  & 8,670 & 8,670 \\
+测试 & 5\%  & 8,672   & 1  & 8,671 & 8,671 \\
+\bottomrule\end{tabular}
+\end{table}
+
+先切分原文，再在各段内构造标签，三段之间不传递状态。训练段有 156,083 个相邻字符对，分成 32 条等长的连续文本流后，末尾余下 19 对舍去。每条流按原顺序读取，包含 76 个长度为 64 的片段和 1 个长度为 13 的片段。最后的短片段也参与训练，所以每轮更新 77 次。
+
+\subsection{LSTM 的状态更新与参数量}
+将字符 $x_t$ 映射为嵌入向量 $e_t$，令 $u_t=[e_t;h_{t-1}]$。输入门 $i_t$、遗忘门 $f_t$、输出门 $o_t$ 和候选记忆 $g_t$ 共同决定当前的记忆细胞 $c_t$ 与隐藏状态 $h_t$\cite{d2l,torch}。
+\begin{equation}
+\begin{aligned}
+i_t&=\sigma(W_i u_t+b_i), & f_t&=\sigma(W_f u_t+b_f),\\
+o_t&=\sigma(W_o u_t+b_o), & g_t&=\tanh(W_g u_t+b_g),\\
+c_t&=f_t\odot c_{t-1}+i_t\odot g_t, & h_t&=o_t\odot\tanh(c_t).
+\end{aligned}
+\end{equation}
+其中 $\odot$ 表示逐元素相乘。若某一维的遗忘门接近 1、输入门接近 0，该维就能保留较早的记忆。输出门控制当前读出的信息，线性层再将 $h_t$ 映射到 27 个候选字符的得分。
+
+\begin{table}[H]\centering\small
+\caption{网络各层的输出形状与参数量，$B$ 为批量大小，$T$ 为片段长度}\label{tab:model}
+\begin{tabular}{lllr}\toprule
+网络层 & 输出形状 & 参数量计算 & 参数量 \\\midrule
+字符嵌入 & $B\times T\times64$  & $27\times64$ & 1,728 \\
+单向 LSTM & $B\times T\times256$ & $4\times256\times(64+256+2)$ & 329,728 \\
+线性输出 & $B\times T\times27$ & $27\times(256+1)$ & 6,939 \\\midrule
+合计 & & & 338,395 \\
+\bottomrule\end{tabular}
+\end{table}
+{\small\noindent 式（1）将每组偏置合并表示。PyTorch 分别存储输入和循环连接的偏置，故每组计两份偏置。\par}
+
+\clearpage
+\section{模型训练与句子生成}
+\subsection{损失函数与模型选择}
+记模型在第 $t$ 步的输出为 $z_t=W_y h_t+b_y$，概率分布为 $p_t=\operatorname{softmax}(z_t)$。设 $N$ 为实际参与预测的字符对数，$y_t$ 为真实的下一字符。每字符平均交叉熵 $L$ 和困惑度定义为
+\begin{equation}
+L=-\frac{1}{N}\sum_{t=1}^{N}\ln p_t(y_t),\qquad
+\mathrm{PPL}=\exp(L)=\left(\prod_{t=1}^N p_t(y_t)\right)^{-1/N}.
+\label{eq:ppl}
+\end{equation}
+若对 27 个字符等概率预测，PPL 为 27。模型给真实字符的概率越高，PPL 越低。每轮结束后保存验证 PPL 创新低的权重，训练结束后用最佳权重评估测试集。
+
+\subsection{截断反向传播与梯度裁剪}
+\texttt{engine.py} 在每轮开始时将状态置空。同一文本流的下一段沿用上一段的 $h_t$ 和 $c_t$。更新参数后调用 \texttt{detach()}，保留两个状态的数值，将梯度传播限制在当前片段内。
+\begin{lstlisting}
+logits, state = model(x, state)
+loss = F.cross_entropy(logits.flatten(0, 1), y.flatten())
+if training:
+    loss.backward()
+    torch.nn.utils.clip_grad_norm_(model.parameters(), clip)
+    optimizer.step()
+    state = tuple(s.detach() for s in state)
+\end{lstlisting}
+若梯度的全局 2-范数超过 1，先等比例缩小各项梯度，再执行 Adam 更新。整轮损失按每个片段的实际字符数加权，避免高估最后一个短片段的影响。
+
+\subsection{从提示词开始逐字符生成}
+\texttt{generate.py} 为每条提示词单独初始化状态。首次读入完整提示词，根据末位得分生成首个字符。此后每步只输入刚生成的字符和上一步的状态。
+\begin{lstlisting}
+for _ in range(length):
+    logits, state = model(x, state)
+    scores = logits[:, -1, :]
+    if temperature == 0:
+        x = scores.argmax(dim=-1, keepdim=True)
+    else:
+        x = torch.multinomial((scores / temperature).softmax(dim=-1), 1)
+    output.append(x)
+\end{lstlisting}
+正式结果使用贪心解码，每步选择得分最高的字符。验证时模型始终读到真实上文，续写时则会读到自己的输出。一次错误就可能影响后续整段文字。
+
+\clearpage
+\section{训练结果与分析}
+\begingroup
+\setlength{\intextsep}{10pt}
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{figures/print/curves_lstm.pdf}
+\caption{100 轮训练与验证曲线。右下图放大了第 14 至 24 轮的验证困惑度。}\label{fig:curves}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\setlength{\tabcolsep}{5.5pt}
+\renewcommand{\arraystretch}{1.21}
+\caption{不同轮次的字符预测结果与累计训练时间}\label{tab:history}
+\begin{tabular}{r rr rr rr r}\toprule
+& \multicolumn{2}{c}{交叉熵} & \multicolumn{2}{c}{困惑度} & \multicolumn{2}{c}{字符准确率（\%）} & 累计训练 \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+轮次 & 训练 & 验证 & 训练 & 验证 & 训练 & 验证 & 时间（秒） \\\midrule
+1   & 2.4993 & 2.1293 & 12.1734 & 8.4087 & 28.69 & 36.38 & 2.27 \\
+5   & 1.6232 & 1.6187 & 5.0691 & 5.0465 & 50.44 & 51.43 & 8.98 \\
+10  & 1.3846 & 1.4625 & 3.9931 & 4.3168 & 57.38 & 55.80 & 17.36 \\
+\textbf{18} & 1.1973 & 1.3873 & 3.3113 & \textbf{4.0040} & 62.83 & 57.97 & 30.76 \\
+20  & 1.1595 & 1.3899 & 3.1883 & 4.0146 & 63.93 & \textbf{58.19} & 34.20 \\
+50  & 0.8387 & 1.5857 & 2.3134 & 4.8826 & 73.71 & 55.35 & 84.40 \\
+100 & 0.5409 & 2.0102 & 1.7176 & 7.4645 & 83.24 & 53.88 & 167.38 \\
+\bottomrule\end{tabular}
+\end{table}
+
+\endgroup
+\textbf{收敛过程。}前 10 轮验证 PPL 从 8.4087 降至 4.3168，随后下降趋缓。训练指标在参数更新过程中累计，验证指标用轮末模型计算，这也解释了首轮验证准确率高于训练准确率的现象。
+
+\textbf{最优轮次的选择。}第 20 轮在验证集上比第 18 轮多预测对 19 个字符，但 PPL 略高。准确率只看概率最大的字符，交叉熵还考虑真实字符的概率大小。按验证 PPL 选取第 18 轮，得到测试交叉熵 1.4143、PPL 4.1138 和字符准确率 56.81\%。
+
+\textbf{后期过拟合。}从第 18 轮到第 100 轮，训练 PPL 由 3.3113 降至 1.7176，验证 PPL 却上升了 86.42\%，验证准确率下降 4.09 个百分点。模型对未见文本的预测能力随之下降。
+
+\clearpage
+\section{指定提示词的生成结果}\label{sec:generation}
+表~\ref{tab:prompts} 按课件顺序列出第 18 轮模型的贪心解码结果。每组上行用红色下划线标出提示词，下行方括号内为模型续写的 50 个字符。方括号仅标明边界，首尾空格和因长度限制而截断的单词均保留。
+
+\begin{table}[H]\centering\small
+\renewcommand{\arraystretch}{1.08}
+\setlength{\tabcolsep}{7pt}
+\caption{10 条指定提示词的续写及其与训练原文的匹配情况}\label{tab:prompts}
+\begin{tabular}{clrr}\toprule
+序号 & 提示词与续写 & 出现次数 & 匹配长度 \\\midrule
+\resultrow{1}{time traveller}{ and then i saw the sun was a strange and then i s}{48}{16}
+\addlinespace[5pt]
+\resultrow{2}{traveller}{ and the sun was a strange and then i saw the sun }{49}{16}
+\addlinespace[5pt]
+\resultrow{3}{the time traveller says that}{ the morlocks and the sun was a strange and then i}{0}{23}
+\addlinespace[5pt]
+\resultrow{4}{when the time traveller returns to the garden}{ were struck the sun was a strange and then i saw }{0}{15}
+\addlinespace[5pt]
+\resultrow{5}{the time traveller begins learning the language}{ which i had seen a strange and then i saw the sun}{0}{16}
+\addlinespace[5pt]
+\resultrow{6}{the time traveller determines that}{ the time traveller and then i saw the sun was a s}{0}{27}
+\addlinespace[5pt]
+\resultrow{7}{the time traveller knows he will have to stop}{ the sun was a strange and then i saw the sun was }{0}{16}
+\addlinespace[5pt]
+\resultrow{8}{when he wakes up}{ the sun was a strange and then i saw the sun was }{0}{16}
+\addlinespace[5pt]
+\resultrow{9}{the time traveller finds himself}{ the sun was a strange and then i saw the sun was }{0}{16}
+\addlinespace[5pt]
+\resultrow{10}{the time traveller tells the narrator to wait for him}{ i saw the sun was a strange and then i saw the su}{0}{16}
+\bottomrule\end{tabular}
+\end{table}
+{\small\noindent 注：出现次数统计完整提示词在训练段中的出现次数。匹配长度为续写与训练段共有的最长连续子串的字符数，包含空格，不计提示词。\par}
+
+\textbf{提示词与句意。}第 3 条在 \texttt{says that} 后生成了小说中的族名 \texttt{morlocks}。第 5 条在 \texttt{language} 后用 \texttt{which} 引出从句，开头与提示词在语法上能衔接，但很快转到 \texttt{i saw the sun}。第 4 条在时间状语从句后直接接 \texttt{were struck}，主句缺少主语。可见模型已经学到一些常见搭配，较长的句子仍容易偏离原意。
+
+\textbf{原文匹配。}第 3 条的 23 个匹配字符为 \sample{ the morlocks and the s}。原文接着写的是 \texttt{shadows}，模型生成的却是 \texttt{sun}。10 条续写都含有 \texttt{the sun}，其中 8 条含有 \texttt{the sun was a strange}，而这个较长的片段在训练段中一次也没有出现。
+
+\clearpage
+\section{生成结果分析}\label{sec:analysis}
+\subsection{同一提示词在不同轮次的续写}
+表~\ref{tab:stages} 将训练时保存的 6 次贪心续写和验证 PPL 最低的第 18 轮结果放在一起比较。
+\begin{table}[H]\centering\small
+\caption{固定提示词 \texttt{time traveller} 后的 50 个生成字符}\label{tab:stages}
+\begin{tabular}{rrl}\toprule
+轮次 & 验证 PPL & 续写 \\\midrule
+1 & 8.4087 & \sample{ the the the the the the the the the the the the t} \\
+5 & 5.0465 & \sample{ and the strange the strange the strange the stran} \\
+10 & 4.3168 & \sample{ and the sun was a more the sun was a more the sun} \\
+\textbf{18} & \textbf{4.0040} & \sample{ and then i saw the sun was a strange and then i s} \\
+20 & 4.0146 & \sample{ i had seen a strange and then i saw the sun was a} \\
+50 & 4.8826 & \sample{ i was about the dinner and intented to me there w} \\
+100 & 7.4645 & \sample{ but the pattering a number of the great palaces d} \\
+\bottomrule\end{tabular}
+\end{table}
+
+第 1 轮反复生成 \texttt{the}。第 5 轮和第 10 轮的重复单位变长，分别为 \texttt{the strange} 和 \texttt{the sun was a more}。到第 18 轮，\texttt{and then i} 仍在同一条续写中出现两次。
+
+第 100 轮的 10 条续写各不相同，但第 8 条出现了 \texttt{humal} 和 \texttt{paraffac} 等拼写错误。结合图~\ref{fig:curves} 可见，末轮的续写更多样，对未见文本的预测却更差。
+
+\subsection{不同提示词为什么会得到相同续写}
+第 7、8、9 条提示词在训练段中均未完整出现。加载第 18 轮权重，在 CPU 上逐步重放贪心解码，记录模型对所选字符给出的概率。表~\ref{tab:prob} 从续写的首个空格开始计数。
+\begin{table}[H]\centering\small
+\caption{第 7、8、9 条续写在相同位置的最高字符概率（\%）}\label{tab:prob}
+\begin{tabular}{lrrrrrr}\toprule
+提示词末尾 & 第 1 位（空格） & 第 2 位 \texttt{t} & 第 6 位 \texttt{s} & 第 16 位 \texttt{s} & 第 24 位 \texttt{a} & 第 43 位 \texttt{s} \\\midrule
+\texttt{stop}    & 66.80 & 24.85 & 17.02 & 15.28 & 11.95 & 15.32 \\
+\texttt{wakes up} & 48.96 & 39.52 & 11.56 & 15.45 & 11.90 & 15.32 \\
+\texttt{himself} & 93.90 & 33.10 & 14.95 & 15.40 & 11.89 & 15.32 \\
+\bottomrule\end{tabular}
+\end{table}
+
+在 \texttt{wakes up} 后，空格的概率为 48.96\%，仅比排第二的字母 \texttt{o} 高 3.13 个百分点。在 \texttt{himself} 后，空格的概率达到 93.90\%。两者差别很大，但贪心解码都会选择空格。
+
+三条续写随后都生成了 \texttt{the sun}。随着模型读入相同的字符，表中三行的概率值逐渐接近。到第 43 位，字母 \texttt{s} 的概率均约为 15.32\%，且都排在首位，于是再次拼出 \texttt{sun}。
+
+\clearpage
+\subsection{改变解码方式的补充实验}
+固定第 18 轮权重，将字符得分除以温度 $\tau=0.8$，经 softmax 后按概率采样。以 42 为种子，在同一次运行中按课件顺序生成 10 条续写。表~\ref{tab:sample} 列出原先输出相同的三条。
+
+\begin{table}[H]\centering\small
+\caption{温度采样下第 7、8、9 条提示词的续写}\label{tab:sample}
+\begin{tabular}{cll}\toprule
+序号 & 提示词末尾 & 续写 \\\midrule
+7 & \texttt{stop} & \sample{ the grifully end with extionism in their recomate} \\
+8 & \texttt{wakes up} & \sample{on my space and then they came old part and i saw } \\
+9 & \texttt{himself} & \sample{ still too look himay parad if i had drent of the } \\
+\bottomrule\end{tabular}
+\end{table}
+
+采样得到 10 种不同的续写，均未出现 \texttt{the sun}。第 7 条出现了 \texttt{grifully} 等拼写错误。第 8 条以 \texttt{on} 开头，与原提示词连成 \texttt{when he wakes upon}，改变了原来的单词边界。
+
+\section{实验结论与改进方向}
+字符级 LSTM 学到了常见单词和短语。第 18 轮的验证 PPL 最低，测试 PPL 为 4.1138，字符准确率为 56.81\%。此后模型逐渐过拟合，可根据验证 PPL 设置早停。
+
+即使下一字符的预测概率不同，贪心解码仍可能产生相同的整段续写。温度采样在本次实验中减少了重复，也带来了拼写错误。本实验只用了一个训练种子，后续可更换种子，在多个温度下反复采样，同时比较重复短语的比例和句意的连贯性。
+
+\appendix
+\section{复现方法}
+在仓库根目录运行以下命令。前两条读取 \texttt{lab04/results/lstm\_s42/best.pth}，分别复现表~\ref{tab:prompts} 和表~\ref{tab:sample} 的续写。第三条命令在新目录中重新训练，保留原实验记录。
+\begin{lstlisting}[language={}]
+python -m lab04.generate
+python -m lab04.generate --temperature 0.8 --seed 42
+python -m lab04.train --name lstm_reproduce
+\end{lstlisting}
+
+\begingroup\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{3pt}
+\bibitem{d2l} Zhang A, Lipton Z C, Li M, Smola A J. 《动手学深度学习》第二版，
+\href{https://zh-v2.d2l.ai/chapter_recurrent-neural-networks/text-preprocessing.html}{8.2 文本预处理}、
+\href{https://zh-v2.d2l.ai/chapter_recurrent-neural-networks/rnn-scratch.html}{8.5 循环神经网络的从零开始实现}、
+\href{https://zh-v2.d2l.ai/chapter_recurrent-modern/lstm.html}{9.2 长短期记忆网络}。
+\bibitem{torch} PyTorch 2.11 Documentation. \href{https://docs.pytorch.org/docs/2.11/generated/torch.nn.LSTM.html}{torch.nn.LSTM}.
+\end{thebibliography}
+\endgroup
+\end{document}
