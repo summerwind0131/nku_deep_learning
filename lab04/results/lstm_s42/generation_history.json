@@ -1,0 +1,32 @@
+[
+  {
+    "epoch": 1,
+    "prompt": "time traveller",
+    "continuation": " the the the the the the the the the the the the t"
+  },
+  {
+    "epoch": 5,
+    "prompt": "time traveller",
+    "continuation": " and the strange the strange the strange the stran"
+  },
+  {
+    "epoch": 10,
+    "prompt": "time traveller",
+    "continuation": " and the sun was a more the sun was a more the sun"
+  },
+  {
+    "epoch": 20,
+    "prompt": "time traveller",
+    "continuation": " i had seen a strange and then i saw the sun was a"
+  },
+  {
+    "epoch": 50,
+    "prompt": "time traveller",
+    "continuation": " i was about the dinner and intented to me there w"
+  },
+  {
+    "epoch": 100,
+    "prompt": "time traveller",
+    "continuation": " but the pattering a number of the great palaces d"
+  }
+]

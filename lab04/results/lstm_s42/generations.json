@@ -1,0 +1,72 @@
+[
+  {
+    "prompt": "time traveller",
+    "continuation": " and then i saw the sun was a strange and then i s",
+    "final_continuation": " but the pattering a number of the great palaces d",
+    "train_prompt_count": 48,
+    "longest_match": 16
+  },
+  {
+    "prompt": "traveller",
+    "continuation": " and the sun was a strange and then i saw the sun ",
+    "final_continuation": " approach the editor a trace of the paters absolut",
+    "train_prompt_count": 49,
+    "longest_match": 16
+  },
+  {
+    "prompt": "the time traveller says that",
+    "continuation": " the morlocks and the sun was a strange and then i",
+    "final_continuation": " i had startled with the psychologist you think yo",
+    "train_prompt_count": 0,
+    "longest_match": 23
+  },
+  {
+    "prompt": "when the time traveller returns to the garden",
+    "continuation": " were struck the sun was a strange and then i saw ",
+    "final_continuation": " so to surfered at the time traveller stood bett t",
+    "train_prompt_count": 0,
+    "longest_match": 15
+  },
+  {
+    "prompt": "the time traveller begins learning the language",
+    "continuation": " which i had seen a strange and then i saw the sun",
+    "final_continuation": " their heads of the mean their cannical possibly a",
+    "train_prompt_count": 0,
+    "longest_match": 16
+  },
+  {
+    "prompt": "the time traveller determines that",
+    "continuation": " the time traveller and then i saw the sun was a s",
+    "final_continuation": " i had recover had approached the weak of the whit",
+    "train_prompt_count": 0,
+    "longest_match": 27
+  },
+  {
+    "prompt": "the time traveller knows he will have to stop",
+    "continuation": " the sun was a strange and then i saw the sun was ",
+    "final_continuation": " and as it split and it was so much as i have seen",
+    "train_prompt_count": 0,
+    "longest_match": 16
+  },
+  {
+    "prompt": "when he wakes up",
+    "continuation": " the sun was a strange and then i saw the sun was ",
+    "final_continuation": " the humal very paraffac the space and i stood aga",
+    "train_prompt_count": 0,
+    "longest_match": 16
+  },
+  {
+    "prompt": "the time traveller finds himself",
+    "continuation": " the sun was a strange and then i saw the sun was ",
+    "final_continuation": " the psychologist you the little people and her ha",
+    "train_prompt_count": 0,
+    "longest_match": 16
+  },
+  {
+    "prompt": "the time traveller tells the narrator to wait for him",
+    "continuation": " i saw the sun was a strange and then i saw the su",
+    "final_continuation": " i put they thought of the thing is an understand ",
+    "train_prompt_count": 0,
+    "longest_match": 16
+  }
+]

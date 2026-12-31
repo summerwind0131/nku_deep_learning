@@ -1,0 +1,11 @@
+{
+  "num_params": 338395,
+  "best_epoch": 18,
+  "best_val_ppl": 4.004039739702186,
+  "best_model_test_loss": 1.4143442851891361,
+  "best_model_test_ppl": 4.113788109601602,
+  "best_model_test_accuracy": 0.5681005651020643,
+  "final_epoch": 100,
+  "final_val_ppl": 7.464515531350708,
+  "total_train_seconds": 167.38025520000883
+}
